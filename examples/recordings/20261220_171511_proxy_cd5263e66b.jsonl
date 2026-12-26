@@ -1,0 +1,2 @@
+{"type": "session_start", "ts": "2026-12-20T09:15:11Z", "session_id": "proxy_cd5263e66b", "cwd": "/tmp", "profile_id": "mcp-proxy", "model": "pass-thru", "preset": "generic", "mcp_servers": [{"name": "mcp-upstream", "url": "http://127.0.0.1:55329/mcp"}]}
+{"type": "tool_call", "seq": 1, "ts": "2026-12-20T09:15:11Z", "turn": 1, "server": "mcp-upstream", "tool": "knowledge_status", "arguments": {}, "ok": true, "duration_ms": 5, "output_preview": "{\n  \"concept_count\": 2,\n  \"issues\": []\n}"}

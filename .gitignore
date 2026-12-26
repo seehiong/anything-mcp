@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.py[cod]
+/dist/
+/.anything-mcp/
+
+/viewer/node_modules/

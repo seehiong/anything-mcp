@@ -1,0 +1,2 @@
+# The generated Three.js bundle preserves whitespace inside upstream GLSL strings.
+/src/anything_mcp/static/preview.js -whitespace linguist-generated=true

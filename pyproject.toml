@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "anything-mcp"
+version = "0.1.0"
+description = "A local-first MCP knowledge server for portable OKF bundles"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "src/anything_mcp/static/three-LICENSE.txt"]
+authors = [{ name = "seehiong" }]
+keywords = ["mcp", "model-context-protocol", "okf", "open-knowledge-format", "knowledge-base", "ai-agent"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+    "mcp>=1.30,<2",
+    "markdown-it-py>=3,<5",
+    "mdit-py-plugins>=0.4,<1",
+    "PyYAML>=6,<7",
+    "tomli>=2; python_version < '3.11'",
+]
+
+[project.urls]
+Homepage = "https://github.com/seehiong/anything-mcp"
+Repository = "https://github.com/seehiong/anything-mcp"
+Issues = "https://github.com/seehiong/anything-mcp/issues"
+
+[project.scripts]
+anything-mcp = "anything_mcp.cli:main"
+
+[tool.hatch.build.targets.sdist]
+exclude = ["/tools_internal"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/anything_mcp"]

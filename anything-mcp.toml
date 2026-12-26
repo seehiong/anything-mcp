@@ -1,0 +1,5 @@
+# Paths are relative to this file.
+knowledge_dir = "examples/knowledge"
+events_db = ".anything-mcp/events.sqlite"
+transport = "streamable-http"
+port = 8088

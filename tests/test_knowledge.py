@@ -143,6 +143,12 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
                     {"knowledge_folders", "knowledge_search", "knowledge_get", "knowledge_related", "knowledge_status"},
                     {tool.name for tool in tools.tools},
                 )
+                for tool in tools.tools:
+                    self.assertIsNotNone(tool.annotations, tool.name)
+                    self.assertIs(tool.annotations.readOnlyHint, True, tool.name)
+                    self.assertIs(tool.annotations.destructiveHint, False, tool.name)
+                    self.assertIs(tool.annotations.idempotentHint, True, tool.name)
+                    self.assertIs(tool.annotations.openWorldHint, False, tool.name)
                 status = await client.call_tool("knowledge_status")
                 self.assertEqual({"concept_count": 3, "issues": []}, status.structuredContent)
                 search = await client.call_tool("knowledge_search", {"query": "GLB"})

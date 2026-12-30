@@ -1,5 +1,7 @@
 # anything-mcp
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/seehiong-anything-mcp-ahwgxg?v=74cb05d05d8f16dca656c3ae538e00b1)](https://m8ven.ai/mcp/seehiong-anything-mcp-ahwgxg?s=readme)
+
 A local-first MCP knowledge server for agents. [anything-acp](https://github.com/seehiong/anything-acp)
 runs agent sessions and records what happened. anything-mcp gives any MCP client access
 to reusable knowledge from a directory of [Open Knowledge Format (OKF) documents](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md).

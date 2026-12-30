@@ -156,7 +156,12 @@ def create_server(
             headers={"X-Content-Type-Options": "nosniff"},
         )
 
-    read_only = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
+    read_only = ToolAnnotations(
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    )
 
     @server.tool(annotations=read_only)
     def knowledge_folders() -> dict[str, Any]:

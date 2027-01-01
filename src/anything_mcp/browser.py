@@ -74,13 +74,23 @@ def page(title: str, content: str, *, status: int = 200, preview: bool = False, 
     code {{ overflow-wrap: anywhere; }}
     pre {{ padding: .8rem; overflow: auto; border: 1px solid GrayText; border-radius: .35rem; }}
     pre code {{ overflow-wrap: normal; }}
-    .label {{ padding: .05rem .4rem; border: 1px solid GrayText; border-radius: .25rem; color: CanvasText; }}
+    .label {{ display: inline-block; padding: .05rem .45rem; border: 1px solid GrayText; border-radius: .25rem; color: CanvasText; font-size: .8rem; font-weight: 600; vertical-align: middle; margin-left: .4rem; }}
+    .label--warn {{ color: #8a4b00; border-color: #d97706; background: #fef3c7; }}
+    .review-count {{ color: #b45309; font-weight: 600; margin-left: .35rem; font-size: .9rem; }}
+    .review-banner {{ padding: .65rem .9rem; margin-bottom: 1rem; border: 1px solid #d97706; border-left-width: 4px; border-radius: .35rem; background: #fffbeb; color: #78350f; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; }}
+    .review-banner a {{ color: inherit; font-weight: 700; }}
     .review form {{ display: grid; gap: .9rem; justify-items: start; }}
     .review textarea {{ box-sizing: border-box; width: 100%; margin-top: .6rem; font: .85rem/1.5 monospace; }}
     .review #copy-review {{ font: inherit; padding: .45rem .7rem; }}
     .review label {{ display: block; margin-bottom: .25rem; }}
     .review button {{ margin-right: .6rem; }}
-    .notice {{ padding: .7rem .9rem; border: 1px solid GrayText; border-radius: .35rem; }}
+    .notice {{ padding: .7rem .9rem; border: 1px solid GrayText; border-radius: .35rem; margin-bottom: 1rem; }}
+    .notice--warn {{ border-color: #d97706; border-left-width: 4px; background: #fffbeb; color: #78350f; }}
+    @media (prefers-color-scheme: dark) {{
+      .label--warn {{ color: #fcd34d; border-color: #d97706; background: rgba(217, 119, 6, .2); }}
+      .review-count {{ color: #fbbf24; }}
+      .review-banner, .notice--warn {{ border-color: #d97706; background: rgba(217, 119, 6, .14); color: #fde68a; }}
+    }}
     .table {{ overflow-x: auto; margin: 1rem 0; }}
     table {{ border-collapse: collapse; }}
     th, td {{ padding: .5rem .75rem; text-align: left; vertical-align: top; border: 1px solid GrayText; }}
@@ -146,16 +156,31 @@ def page(title: str, content: str, *, status: int = 200, preview: bool = False, 
 </html>""", status=status, policy=policy)
 
 
+def needs_review(concept: dict) -> bool:
+    return (
+        concept.get("status", "stable") == "draft"
+        or bool(concept.get("changed_since_check"))
+        or bool(concept.get("stale"))
+    )
+
+
 def standing_label(concept: dict) -> str:
     """A short label for lists, such as "Draft page" or "Deprecated". Empty for a page with nothing to warn about."""
     status = concept.get("status", "stable")
     # "Draft" alone could be read as a draft of the standard or product that the page is about.
-    labels = [] if status == "stable" else ["Draft page" if status == "draft" else status.capitalize()]
+    labels: list[tuple[str, bool]] = []
+    if status == "draft":
+        labels.append(("Draft page", True))
+    elif status != "stable":
+        labels.append((status.capitalize(), False))
     if concept.get("changed_since_check"):
-        labels.append("Changed since check")
+        labels.append(("Changed since check", True))
     if concept.get("stale"):
-        labels.append("Out of date")
-    return "".join(f'<span class="label">{escape(label)}</span> ' for label in labels)
+        labels.append(("Out of date", True))
+    return "".join(
+        f'<span class="label{" label--warn" if warn else ""}">{escape(label)}</span>'
+        for label, warn in labels
+    )
 
 
 def standing_notice(bundle: Bundle, concept: Concept) -> str:
@@ -176,48 +201,87 @@ def standing_notice(bundle: Bundle, concept: Concept) -> str:
         lines.append(f"<strong>Changed since it was checked.</strong> An earlier version was checked by {checked}.")
     if standing.get("stale"):
         lines.append(f"<strong>Out of date.</strong> It was due for a check by {standing['stale_after']}.")
-    notice = f'<div class="notice" role="note">{"<br>".join(lines)}</div>' if lines else ""
+    notice = f'<div class="notice notice--warn" role="note">{"<br>".join(lines)}</div>' if lines else ""
     if checked and not standing.get("changed_since_check"):
         notice += f"<p><small>Checked by {checked}</small></p>"
     return notice
 
 
-def browse(directory: Path, query: str, folder: str = "") -> HTMLResponse:
+def browse(directory: Path, query: str, folder: str = "", review_only: bool = False) -> HTMLResponse:
     bundle = Bundle(directory)
     folders = bundle.folders()
     folder = folder.strip("/")
     folder = folder if folder in folders else ""  # An old link to a folder that is gone shows everything.
+    all_summaries = [concept.summary() for concept in bundle.concepts.values()]
+    review_items = [item for item in all_summaries if needs_review(item)]
+    review_by_folder: dict[str, int] = {}
+    for item in review_items:
+        parts = [p for p in item["folder"].split("/") if p]
+        for depth in range(len(parts)):
+            key = "/".join(parts[:depth + 1])
+            review_by_folder[key] = review_by_folder.get(key, 0) + 1
     if query:
         results = bundle.search(query, limit=100, folder=folder)
-        summary = f"{len(results)} matches" + (" shown" if len(results) == 100 else "")
+        if review_only:
+            results = [item for item in results if needs_review(item)]
+        summary = f"{len(results)} matches" + (" needing review" if review_only else "") + (" shown" if len(results) == 100 else "")
     else:
-        results = [concept.summary() for concept in bundle.concepts.values() if concept.is_in(folder)]
-        summary = f"{len(results)} concepts"
-    choices = [("", f"Everything ({len(bundle.concepts)})"), *((name, f"{name.rpartition('/')[2]} ({count})") for name, count in folders.items())]
+        results = [item for item in all_summaries if bundle.concepts[item["path"]].is_in(folder)]
+        if review_only:
+            results = [item for item in results if needs_review(item)]
+        summary = f"{len(results)} {'page' if len(results) == 1 else 'pages'} needing review" if review_only else f"{len(results)} concepts"
+    banner = ""
+    if review_items:
+        n = len(review_items)
+        parts_text = []
+        drafts = sum(1 for item in review_items if item.get("status") == "draft")
+        changed = sum(1 for item in review_items if item.get("changed_since_check"))
+        stale = sum(1 for item in review_items if item.get("stale"))
+        if drafts:
+            parts_text.append(f"{drafts} draft")
+        if changed:
+            parts_text.append(f"{changed} changed since check")
+        if stale:
+            parts_text.append(f"{stale} out of date")
+        detail = f" ({', '.join(parts_text)})" if parts_text else ""
+        if review_only:
+            toggle = anchor(url("/knowledge", folder=folder, q=query), "Show all concepts")
+            banner = f'<div class="review-banner" role="status"><span><strong>Showing pages that need review:</strong> {n}{escape(detail)}</span>{toggle}</div>'
+        else:
+            toggle = anchor(url("/knowledge", folder=folder, q=query, review="1"), "Show only these")
+            banner = f'<div class="review-banner" role="status"><span><strong>{n} {"page needs" if n == 1 else "pages need"} review</strong>{escape(detail)}</span>{toggle}</div>'
+    choices = [
+        ("", f"Everything ({len(bundle.concepts)})", len(review_items)),
+        *((name, f"{name.rpartition('/')[2]} ({count})", review_by_folder.get(name, 0)) for name, count in folders.items()),
+    ]
     current = ' aria-current="page"'
     folder_links = "".join(
         f'<li style="padding-left: {name.count("/") + (1 if name else 0)}rem">'
-        f'<a href="{escape(url("/knowledge", folder=name, q=query))}"{current if name == folder else ""}>{escape(label)}</a></li>'
-        for name, label in choices
+        f'<a href="{escape(url("/knowledge", folder=name, q=query, **({"review": "1"} if review_only else {})))}"{current if name == folder else ""}>{escape(label)}</a>'
+        f'{f"<span class=\"review-count\">· {rev} to review</span>" if rev else ""}</li>'
+        for name, label, rev in choices
     )
     groups: dict[str, list[str]] = {}
     for result in results:
         link = anchor(url("/knowledge/concept", path=result["path"]), result["title"])
         # A search keeps its order, best match first, in one list. Browsing is by folder.
         groups.setdefault("" if query else result["folder"], []).append(
-            f"<li><strong>{link}</strong><p>{escape(result['description'])}</p>"
-            f"<small>{standing_label(result)}{escape(result['type'])} · <code>{escape(result['path'])}</code></small></li>"
+            f"<li><strong>{link}</strong>{standing_label(result)}<p>{escape(result['description'])}</p>"
+            f"<small>{escape(result['type'])} · <code>{escape(result['path'])}</code></small></li>"
         )
     listing = "".join(
         (f"<h2>{escape(name or 'Top level')}</h2>" if folders and not query else "") + f'<ul class="results">{"".join(items)}</ul>'
         for name, items in sorted(groups.items(), key=lambda group: group[0].split("/"))
     ) or "<p>No concepts found.</p>"
+    review_input = '<input name="review" type="hidden" value="1">' if review_only else ""
     return page("Knowledge browser", f"""
+      {banner}
       {f'<nav class="folders" aria-label="Folders"><ul>{folder_links}</ul></nav>' if folders else ""}
       <form method="get" action="/knowledge">
         <label for="q">Search {escape(folder) if folder else "concepts"}</label>
         <input id="q" name="q" type="search" value="{escape(query)}">
         <input name="folder" type="hidden" value="{escape(folder)}">
+        {review_input}
         <button type="submit">Search</button>
       </form>
       <p>{summary}</p>

@@ -76,7 +76,8 @@ def create_server(
     async def knowledge_browser(request: Request) -> HTMLResponse:
         query = request.query_params.get("q", "").strip()
         folder = request.query_params.get("folder", "")
-        return await run_in_threadpool(browse, directory, query, folder)
+        review_only = request.query_params.get("review") == "1"
+        return await run_in_threadpool(browse, directory, query, folder, review_only)
 
     @server.custom_route("/knowledge/concept", methods=["GET"])
     async def concept_page(request: Request) -> HTMLResponse:
